@@ -113,3 +113,4 @@ body::before{content:"";position:fixed;z-index:5;inset:0 0 auto;height:env(safe-
 .es-r{max-width:560px;margin:0 auto;padding-top:calc(34px + env(safe-area-inset-top,0px))!important}.es-r .eqs img{width:64px;height:64px;border-radius:12px;object-fit:cover}
 /* guía hablada */
 .guia{justify-self:start}.pasos li{transition:color .2s}.pasos li.dice{color:var(--lima)}
+#jugador,#escaner{-webkit-user-select:none;user-select:none}
