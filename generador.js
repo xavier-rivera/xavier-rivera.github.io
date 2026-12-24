@@ -77,9 +77,7 @@ function crear(cfg) {
   fin.push(azar(c.edad === '65+' ? ['apertura', 'isquios'].filter(i => i !== fin[fin.length - 1]) : ['nino', 'isquios', 'lateral'].filter(i => i !== fin[fin.length - 1])));
   // los elegidos por la persona entran repartidos en el bloque principal
   const fijos = [...new Set(c.fijos)].filter(id => EJID[id] && apto(EJID[id], c.edad)).slice(0, n);
-  let medio = elegir(c, l, n - fijos.length, ini, fin[0], extra);
-  fijos.forEach((id, k) => medio = medio.filter((x, i) => x !== id || medio.length <= 1));
-  medio = [...medio, ...elegir(c, l.filter(e => !fijos.includes(e.id)).length > 1 ? l.filter(e => !fijos.includes(e.id)) : l, n - fijos.length - medio.length, [...ini, ...medio], fin[0], extra)];
+  const libres = l.filter(e => !fijos.includes(e.id)), medio = elegir(c, libres.length > 1 ? libres : l, n - fijos.length, ini, fin[0], extra);
   fijos.forEach((id, k) => medio.splice(Math.round((k + .5) * (medio.length + 1) / fijos.length), 0, id));
   const ej = [...ini, ...medio, ...fin], relevo = [...l.map(e => e.id), ...INICIO].filter(id => apto(EJID[id], c.edad));
   for (let i = 1; i < ej.length; i++) if (ej[i] === ej[i - 1]) {               // red de seguridad: nunca dos iguales seguidos

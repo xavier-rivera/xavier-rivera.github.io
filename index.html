@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pulso · Entrená a tu ritmo</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https://localhost capacitor://localhost; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://localhost capacitor://localhost">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https://localhost capacitor://localhost; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://localhost capacitor://localhost">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="stylesheet" href="fuentes.css">
@@ -24,14 +24,18 @@
 <nav id="nav" aria-label="Secciones"></nav>
 <main id="main" tabindex="-1"><h1>Pulso</h1><p>Cargando tus rutinas…</p></main>
 <dialog id="hoja"></dialog>
+<dialog id="escaner" aria-label="Escáner del lugar"></dialog>
 <dialog id="jugador" aria-label="Entrenamiento en curso"></dialog>
 <div id="aviso" role="status"></div>
 <input type="file" id="f-camara" accept="image/*" capture="environment" hidden>
 <input type="file" id="f-galeria" accept="image/*" hidden>
+<input type="file" id="f-lugar" accept="image/*" multiple hidden>
 <script src="datos.js"></script>
+<script src="voces.js"></script>
 <script src="generador.js"></script>
 <script src="figura.js"></script>
 <script src="cerebro.js"></script>
+<script src="escaner.js"></script>
 <script src="vistas.js"></script>
 <script src="app.js"></script>
 <script src="three.min.js"></script>

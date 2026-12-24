@@ -125,7 +125,34 @@ function decir(txt) {
   u.voice = speechSynthesis.getVoices().find(v => /^es[-_](AR|419|MX|US)/.test(v.lang)) || null;
   return new Promise(r => { u.onend = u.onerror = r; speechSynthesis.speak(u); });
 }
-const callar = () => { try { tts?.stop(); window.speechSynthesis?.cancel(); } catch {} }, coach = t => { if (D.voz) decir(t); };
+// Audios grabados: se bajan una vez y se toca solo la parte pedida.
+let turnoVoz = 0, sonando = null, hablando = false; const buffers = {};
+const abrirAudio = () => { try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} return audio; };
+const cortarAudio = () => { const s = sonando; sonando = null; try { s?.stop(); } catch {} };
+async function tocar(id, i = 0, hasta = i + 1) {
+  const c = abrirAudio(), m = VOCES[id], yo = turnoVoz; if (!c || !m || m[hasta] == null) throw Error('sin audio');
+  const b = await (buffers[id] ??= fetch(`voz/${id}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(x => new Promise((ok, mal) => c.decodeAudioData(x, ok, mal))).catch(e => { delete buffers[id]; throw e; }));
+  if (yo !== turnoVoz) return; if (c.state !== 'running') await Promise.race([c.resume(), new Promise((_, mal) => setTimeout(mal, 1500, Error('audio en pausa')))]); if (yo !== turnoVoz) return;
+  await new Promise(ok => { const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.onended = ok; sonando = s; s.start(0, m[i], m[hasta] - m[i]); });
+}
+// Dice una lista de partes en orden. Cada parte es un texto o { t: texto, a: audio, i: parte del audio }; sin audio, la lee la voz del teléfono.
+async function hablar(partes, alEmpezar) {
+  callar(); const yo = turnoVoz, l = [].concat(partes).map(p => p.t ? p : { t: p });
+  if (!alEmpezar && !l.some(p => VOCES[p.a])) { await decir(l.map(p => p.t).join(' ')); return yo === turnoVoz; }
+  for (const [k, p] of l.entries()) { if (yo !== turnoVoz) return false; alEmpezar?.(k); try { if (!VOCES[p.a]) throw 0; await tocar(p.a, p.i || 0); } catch { if (yo !== turnoVoz) return false; await decir(p.t); } }
+  return yo === turnoVoz;
+}
+const deEj = (e, i) => ({ t: i ? e.pasos[i - 1] : e.t + '.', a: e.id, i });   // 0 es el nombre; 1 a 3, los pasos
+const callar = () => { turnoVoz++; hablando = false; cortarAudio(); marcarGuia(-1); try { tts?.stop(); window.speechSynthesis?.cancel(); } catch {} }, coach = p => { if (D.voz) hablar(p); };
+let guiando = null;
+function marcarGuia(k) {
+  if (k < 0) guiando = null; const b = $('.guia span', hoja); if (b) b.textContent = k < 0 ? 'Escuchar la guía' : 'Detener la guía';
+  hoja.querySelectorAll('.pasos li').forEach((l, i) => l.classList.toggle('dice', i === k - 1)); if (J && k > 0) poner('#j-c', ej(J.fase === 'rest' ? J.i + 1 : J.i).pasos[k - 1]);
+}
+async function guiar(id) {
+  const e = EJID[id] || (J && ej(J.fase === 'rest' ? J.i + 1 : J.i)); if (!e) return; if (guiando) return callar(); if (!window.Pulso.hayVoz() && !VOCES[e.id]) return aviso('Este teléfono no tiene una voz disponible');
+  abrirAudio(); const p = [0, 1, 2, 3].map(i => deEj(e, i)); const h = hablar(p, k => { guiando = e.id; marcarGuia(k); }); if (await h) callar();
+}
 function bip(f = 660, s = .11) { if (!audio || !D.sonido) return; const o = audio.createOscillator(), g = audio.createGain(), n = audio.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.16, n); g.gain.exponentialRampToValueAtTime(.001, n + s); o.connect(g).connect(audio.destination); o.start(); o.stop(n + s); }
 
 // ---------- pintar ----------
@@ -170,7 +197,7 @@ function mostrarHoja(y = 0) {
 }
 function abrir(html, x = {}) { if (x.sobre && hoja.open) actual().y = hoja.scrollTop; else pila = []; pila.push({ html, ...x }); mostrarHoja(); }
 const repintarHoja = () => mostrarHoja(hoja.scrollTop);
-hoja.addEventListener('close', () => { if (onbAbiertoAlCerrar()) terminarOnb(); Figura.soltar(); pila = []; diaPlan = null; sacarAviso(hoja); hoja.innerHTML = ''; if (!jug.open) pintar(); });
+hoja.addEventListener('close', () => { if (onbAbiertoAlCerrar()) terminarOnb(); if (guiando) callar(); Figura.soltar(); pila = []; diaPlan = null; sacarAviso(hoja); hoja.innerHTML = ''; if (!jug.open) pintar(); });
 hoja.addEventListener('click', e => { if (e.target === hoja && !onbAbierto()) hoja.close(); });
 const onbAbiertoAlCerrar = () => actual()?.tipo === 'onb' && !D.perfil.onb;
 const verRutina = (r, sobre) => { if (r) abrir(() => Vistas.rutina(r, { nueva: r === nueva }), { tipo: 'rutina', r, sobre }); else aviso('Esa rutina ya no está'); };
@@ -203,23 +230,54 @@ async function analizar() {
   finally { if (U.foto === esta) { U.notaIA = nota; U.analizando = false; if (U.tab === 'crear' && !jug.open) pintar(); } }
 }
 
+// ---------- escáner del lugar ----------
+const escd = $('#escaner'); let esc3 = null, hallado = { eq: [], foto: {} };
+function verEsc(html) { sacarAviso(escd); escd.innerHTML = html; if (!escd.open) escd.showModal(); escd.scrollTop = 0; }
+function cerrarEsc() { esc3?.cerrar(); esc3 = null; callar(); sacarAviso(escd); if (escd.open) escd.close(); escd.innerHTML = ''; if (U.tab === 'crear') pintar(); }
+const pintarHallado = () => { const y = escd.scrollTop, f = document.activeElement?.dataset?.id; verEsc(Vistas.escRes(hallado)); escd.scrollTop = y; if (f) $(`[data-a=escEq][data-id="${f}"]`, escd)?.focus({ preventScroll: true }); };
+function alHallar(r) { esc3 = null; hallado = { eq: [...r.eq], foto: Object.fromEntries(r.eq.map(k => [k, r.foto[k]])) }; pintarHallado(); coach(r.eq.length ? `Listo. Encontré: ${r.eq.map(k => EQ.find(e => e.id === k).t.toLowerCase()).join(', ')}. Confirmá la lista.` : 'No reconocí equipo. Marcalo a mano o probá otra vez.'); }
+async function escanear() {
+  if (!Escaner.camara()) return verEsc(Vistas.escFalla('camara')); esc3?.cerrar(); abrirAudio(); verEsc(Vistas.escaner()); let dicho = 0;
+  const m = $('.es-m', escd), l = $('.es-l', escd), arcos = escd.querySelectorAll('.es-c path'), b = $('[data-a=escListo]', escd);
+  esc3 = await Escaner.abrir($('video', escd), {
+    alCambiar(x) {
+      if (x.listo) { b.disabled = false; m.textContent = 'Girá despacio y mostrá todo el lugar'; if (D.voz) hablar('Girá despacio y mostrame todo el lugar.'); return; }
+      arcos.forEach((p, i) => { p.classList.toggle('ok', x.hechos.has(i)); p.classList.toggle('ya', i === x.actual); });
+      if (x.nuevos.length) { l.innerHTML = x.eq.map(k => `<span>${I[k]}${EQ.find(e => e.id === k).t}</span>`).join(''); navigator.vibrate?.(40); if (Date.now() - dicho > 2500) { dicho = Date.now(); bip(880, .15); } }
+      if (x.hechos.size === 8) m.textContent = 'Ya casi. Seguí hasta completar el círculo';
+    }, alTerminar: alHallar, alError(t) { esc3 = null; verEsc(Vistas.escFalla(t)); },
+  });
+}
+async function mirarFotos(l) {
+  esc3?.cerrar(); esc3 = null; verEsc(`<div class="es-r cu"><h2>Buscando equipo…</h2><p class="g" role="status">${l.length === 1 ? 'Mirando tu foto' : `Mirando ${Math.min(12, l.length)} fotos`} en este teléfono.</p><button class="link" data-a="escCerrar">Cancelar</button></div>`);
+  const pedido = escd.firstChild; try { const r = await Escaner.deFotos(l); if (pedido !== escd.firstChild) return; if (!r.leidas) { cerrarEsc(); return aviso('No pudimos abrir esas fotos. Probá con otras'); } alHallar(r); } catch (e) { console.warn('escáner', e); if (pedido === escd.firstChild) verEsc(Vistas.escFalla('ia')); }
+}
+escd.addEventListener('cancel', e => { e.preventDefault(); cerrarEsc(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && esc3) cerrarEsc(); });
+// un ejercicio por cada equipo elegido, distinto al de la última vez cuando se puede
+function porEquipo() {
+  const l = Gen.opciones(U.C), antes = nueva?.ej || recientes(), f = [...U.C.fijos];
+  for (const q of U.C.eq) { if (f.some(id => EJID[id].eq === q)) continue; const o = l.filter(e => e.eq === q), n = o.filter(e => !antes.includes(e.id)), v = n.length ? n : o; if (v.length) f.push(v[Math.floor(Math.random() * v.length)].id); }
+  return f;
+}
+
 // ---------- jugador ----------
 let J = null, reloj = 0, pantalla = null, capa = null;
 const ej = (k = J.i) => EJID[J.r.ej[k]], dur = () => ({ prep: 6, work: J.r.w, rest: J.r.d })[J.fase], bloque = () => J.r.bloques?.filter(b => b.desde <= J.i).pop()?.t || '';
 const despertar = () => NAT ? NAT.despierto(true) : navigator.wakeLock?.request('screen').then(w => { if (J) pantalla = w; else w.release(); }).catch(() => {});
 function empezar(r, previo) {
   if (!r?.ej?.length) return; const pd = diaPlan; if (hoja.open) hoja.close();
-  try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+  abrirAudio();
   J = previo || { r, i: 0, fase: 'prep', falta: 6, hechos: 0, seg: 0, anda: true, ok: {}, salt: {}, cam: 0, mus: false, pd }; J.fin = Date.now() + J.falta * 1000; J.seg0 = Date.now(); capa = null;
   if (!jug.open) jug.showModal(); jug.innerHTML = Vistas.jugador(J); etapa(J.anda); clearInterval(reloj); reloj = setInterval(tic, 200); despertar();
 }
 const poner = (q, t) => { const e = $(q, jug); if (e) e.textContent = t; };
 const vista3d = () => { Figura.camara?.(J.cam); Figura.musculos?.(J.mus); };
-function etapa(hablar) {
-  const rest = J.fase === 'rest', e = rest ? ej(J.i + 1) : ej(); $('.jg', jug)?.classList.toggle('desc', rest);
+function etapa(conVoz) {
+  if (guiando) callar(); const rest = J.fase === 'rest', e = rest ? ej(J.i + 1) : ej(); $('.jg', jug)?.classList.toggle('desc', rest);
   poner('#j-n', `Ejercicio ${J.i + 1} de ${J.r.ej.length}`); poner('#j-f', { prep: 'Preparate', work: 'Dale', rest: 'Descansá. Ahora viene' }[J.fase]); poner('#j-t', e.t); poner('#j-c', e.pasos[0]); poner('#j-b', bloque());
   escena($('.escena', jug), e); vista3d(); botones(); numero(); if (capa?.tipo === 'cola') verCapa('cola', Vistas.colaJug(J));
-  if (hablar) coach(J.fase === 'work' ? `¡Dale! ${e.pasos[1]}` : rest ? `Bien. Descansá. Ahora viene: ${e.t}.` : `Vamos. Empezamos con ${e.t}. ${e.pasos[0]}`);
+  if (conVoz) coach(J.fase === 'work' ? [{ t: '¡Dale!', a: 'dale' }, deEj(e, 2)] : [rest ? { t: 'Bien. Descansá. Ahora viene:', a: 'descanso' } : { t: 'Vamos. Empezamos con', a: 'empezamos' }, deEj(e, 0), deEj(e, 1)]);
 }
 function botones() {
   const p = $('.go', jug), v = $('[data-a=voz]', jug), c = $('[data-a=cam]', jug), m = $('[data-a=mus]', jug); Figura.mover(J.anda);
@@ -229,7 +287,7 @@ function botones() {
 }
 function numero() {
   const n = Math.max(0, Math.ceil(J.falta)), el = $('#j-s', jug);
-  if (el && el.textContent !== String(n)) { el.textContent = n; if (J.anda && n <= 3 && n > 0) bip(); if (J.fase === 'work' && n === Math.round(J.r.w / 2)) { const t = ej().pasos[2]; poner('#j-c', t); if (J.anda) coach(t); } }
+  if (el && el.textContent !== String(n)) { el.textContent = n; if (J.anda && n <= 3 && n > 0) bip(); if (J.fase === 'work' && n === Math.round(J.r.w / 2)) { const t = ej().pasos[2]; if (!guiando) { poner('#j-c', t); if (J.anda) coach(deEj(ej(), 3)); } } }
   jug.querySelectorAll('.tramos i').forEach((t, k) => { t.style.setProperty('--v', J.ok[k] ? 1 : k === J.i && J.fase === 'work' ? 1 - J.falta / J.r.w : J.salt[k] ? 1 : 0); t.className = J.salt[k] ? 's' : ''; });
 }
 function tic() {
@@ -257,7 +315,7 @@ function terminar() {
   const k = J.pd || (ph && !ph.hecho && ph.rut?.id === r.id ? `${ph.s}-${ph.d}` : null), fin = J.hechos * 2 >= r.ej.length ? marcarPlan(k) : null; guardar(); aSalud(D.hist.find(h => h.id === id));
   J.fase = 'fin'; J.anda = false; J.hid = id; const sube = nivel() > antes, res = { xp: gana, seg, hechos: J.hechos, racha: racha(), sube, nivel: nivel(), logros: nuevos(log), plan: fin }; J.res = res;
   sacarAviso(jug); jug.innerHTML = Vistas.fin(J, res); $('[data-a=cerrarFin]', jug)?.focus({ preventScroll: true }); if (fin) aviso(`Terminaste el plan ${fin.t}`);
-  coach(sube ? `¡Excelente! Subiste al nivel ${nivel()}.` : `¡Buen trabajo! Sumaste ${gana} puntos.`);
+  callar(); coach(sube ? `¡Excelente! Subiste al nivel ${nivel()}.` : `¡Buen trabajo! Sumaste ${gana} puntos.`);
 }
 function salir() { if (!J) return; if (J.fase === 'fin') return cerrarJug(); if (capa?.tipo === 'conf') return; pausar(false); verCapa('conf', Vistas.salirConf(J)); $('[data-a=seguir]', jug)?.focus(); }
 jug.addEventListener('cancel', e => { e.preventDefault(); if (capa?.tipo === 'cola') quitarCapa(); else salir(); });
@@ -288,10 +346,10 @@ const FORM = {
 };
 document.addEventListener('submit', e => { if (FORM[e.target.id]) { e.preventDefault(); FORM[e.target.id](); } });
 document.addEventListener('input', e => { if (e.target.id === 'q') { U.q = e.target.value; resultados(); } });
-document.addEventListener('change', e => { if (/^f-(camara|galeria)$/.test(e.target.id)) { const f = e.target.files[0]; e.target.value = ''; if (f) tomar(f); } });
+document.addEventListener('change', e => { if (e.target.id === 'f-lugar') { const l = [...e.target.files]; e.target.value = ''; if (l.length) mirarFotos(l); } if (/^f-(camara|galeria)$/.test(e.target.id)) { const f = e.target.files[0]; e.target.value = ''; if (f) tomar(f); } });
 
 // ---------- acciones ----------
-let hablando = false;
+
 const seguro = (b, txt) => { if (b.dataset.ok) return true; b.dataset.ok = 1; b.textContent = txt; return false; };   // pide un segundo toque
 const alternar = (l, id) => l.includes(id) ? l.filter(x => x !== id) : [...l, id];
 const recientes = () => [...new Set(D.hist.slice(0, 3).flatMap(h => h.ej || []))];
@@ -317,11 +375,14 @@ const A = {
   privacidad: () => abrir(() => Vistas.privacidad(), { tipo: 'privacidad', sobre: hoja.open }),
   camara: () => $('#f-camara').click(), galeria: () => $('#f-galeria').click(), analizar, sinfoto: () => { if (U.foto) URL.revokeObjectURL(U.foto.url); U.foto = null; U.notaIA = ''; U.analizando = false; pintar(); },
   portada: async () => { try { await tomar(await (await fetch('img/parque.jpg')).blob()); analizar(); } catch { aviso('No pudimos cargar la foto'); } },
-  bienvenida: async () => { if (hablando) { hablando = false; return callar(); } hablando = true; await decir('¡Bienvenido a Pulso! Hoy entrenamos a tu ritmo. Sacá una foto de tu equipo, elegí tu objetivo y armamos juntos tu rutina.'); hablando = false; },
+  bienvenida: async () => { if (hablando) return callar(); abrirAudio(); const h = hablar({ t: '¡Bienvenido a Pulso! Hoy entrenamos a tu ritmo. Escaneá el lugar con la cámara, mirá qué equipo encontramos y armamos juntos tu rutina.', a: 'bienvenida' }); hablando = true; if (await h) hablando = false; },
+  guia: id => { guiar(id); },
+  escanear, lugar: () => $('#f-lugar').click(), escCerrar: cerrarEsc, escListo: () => esc3?.fin(),
+  escEq: id => { hallado.eq = alternar(hallado.eq, id); pintarHallado(); }, escGenerar: () => { U.C.eq = EQ.map(e => e.id).filter(id => hallado.eq.includes(id)); const n = U.C.eq.length; cerrarEsc(); A.generar(); if (n && nueva) { const u = new Set(nueva.ej.map(id => EJID[id].eq).filter(Boolean)); if (u.size < n) aviso('Para usar todo el equipo, elegí más minutos o otro objetivo'); } },
   eq: id => { U.C.eq = alternar(U.C.eq, id); pintar(); }, sin: () => { U.C.eq = []; pintar(); },
   op: (id, b) => { const k = b.dataset.k; U.C[k] = k === 'min' ? +id : id; if (cuidado() && U.C.ritmo === 'Intenso') U.C.ritmo = 'Normal'; pintar(); },
   fijo: id => { const q = U.C.fijos.includes(id), e = EJID[id]; U.C.fijos = q ? U.C.fijos.filter(x => x !== id) : [...U.C.fijos, id].slice(-6); if (!q && e.eq && !U.C.eq.includes(e.eq)) U.C.eq = [...U.C.eq, e.eq]; if (hoja.open) hoja.close(); else pintar(); aviso(q ? 'Quitado de tu rutina' : 'Agregado. Generá la rutina en Crear'); },
-  generar: () => { nueva = Gen.crear({ ...U.C, evitar: nueva?.ej || recientes() }); if (!nueva?.ej?.length) { nueva = null; return aviso('No hay ejercicios para esa combinación. Cambiá el objetivo o el equipo.'); } diaPlan = null; verRutina(nueva); if (U.C.fijos.some(id => EJID[id].no?.includes(U.C.edad) || !nueva.ej.includes(id))) aviso('Algún ejercicio elegido no entró en esta rutina'); },
+  generar: () => { nueva = Gen.crear({ ...U.C, fijos: porEquipo(), evitar: nueva?.ej || recientes() }); if (!nueva?.ej?.length) { nueva = null; return aviso('No hay ejercicios para esa combinación. Cambiá el objetivo o el equipo.'); } diaPlan = null; verRutina(nueva); if (U.C.fijos.some(id => EJID[id].no?.includes(U.C.edad) || !nueva.ej.includes(id))) aviso('Algún ejercicio elegido no entró en esta rutina'); },
   guardarNueva: () => { if (!nueva) return; const r = nueva; nueva = null; D.prop = [r, ...D.prop].slice(0, 60); D.fav = [r.id, ...D.fav]; guardar('prop', 'fav'); verRutina(r); aviso('Rutina guardada'); },
   cambiar: i => { const id = nueva && Gen.alternativa(U.C, nueva.ej, +i); if (!id) return aviso('No hay otro ejercicio para cambiar'); nueva.ej[i] = id; repintarHoja(); },
   sacar: i => { if (!nueva) return; i = +i; if (nueva.ej.length < 2) return aviso('Dejá al menos un ejercicio'); nueva.ej.splice(i, 1); nueva.min = Math.max(1, Math.round(nueva.ej.length * (nueva.w + nueva.d) / 60));
