@@ -235,13 +235,13 @@ const escd = $('#escaner'); let esc3 = null, hallado = { eq: [], foto: {} };
 function verEsc(html) { sacarAviso(escd); escd.innerHTML = html; if (!escd.open) escd.showModal(); escd.scrollTop = 0; }
 function cerrarEsc() { esc3?.cerrar(); esc3 = null; callar(); sacarAviso(escd); if (escd.open) escd.close(); escd.innerHTML = ''; if (U.tab === 'crear') pintar(); }
 const pintarHallado = () => { const y = escd.scrollTop, f = document.activeElement?.dataset?.id; verEsc(Vistas.escRes(hallado)); escd.scrollTop = y; if (f) $(`[data-a=escEq][data-id="${f}"]`, escd)?.focus({ preventScroll: true }); };
-function alHallar(r) { esc3 = null; hallado = { eq: [...r.eq], foto: Object.fromEntries(r.eq.map(k => [k, r.foto[k]])) }; pintarHallado(); coach(r.eq.length ? `Listo. Encontré: ${r.eq.map(k => EQ.find(e => e.id === k).t.toLowerCase()).join(', ')}. Confirmá la lista.` : 'No reconocí equipo. Marcalo a mano o probá otra vez.'); }
+function alHallar(r) { esc3 = null; hallado = { eq: [...r.eq], foto: Object.fromEntries(r.eq.map(k => [k, r.foto[k]])) }; pintarHallado(); coach(r.eq.length ? { t: `Listo. Encontré: ${r.eq.map(k => EQ.find(e => e.id === k).t.toLowerCase()).join(', ')}. Confirmá la lista.`, a: 'hallado' } : { t: 'No reconocí equipo. Marcalo a mano o probá otra vez.', a: 'nohay' }); }
 async function escanear() {
   if (!Escaner.camara()) return verEsc(Vistas.escFalla('camara')); esc3?.cerrar(); abrirAudio(); verEsc(Vistas.escaner()); let dicho = 0;
   const m = $('.es-m', escd), l = $('.es-l', escd), arcos = escd.querySelectorAll('.es-c path'), b = $('[data-a=escListo]', escd);
   esc3 = await Escaner.abrir($('video', escd), {
     alCambiar(x) {
-      if (x.listo) { b.disabled = false; m.textContent = 'Girá despacio y mostrá todo el lugar'; if (D.voz) hablar('Girá despacio y mostrame todo el lugar.'); return; }
+      if (x.listo) { b.disabled = false; m.textContent = 'Girá despacio y mostrá todo el lugar'; if (D.voz) hablar({ t: 'Girá despacio y mostrame todo el lugar.', a: 'gira' }); return; }
       arcos.forEach((p, i) => { p.classList.toggle('ok', x.hechos.has(i)); p.classList.toggle('ya', i === x.actual); });
       if (x.nuevos.length) { l.innerHTML = x.eq.map(k => `<span>${I[k]}${EQ.find(e => e.id === k).t}</span>`).join(''); navigator.vibrate?.(40); if (Date.now() - dicho > 2500) { dicho = Date.now(); bip(880, .15); } }
       if (x.hechos.size === 8) m.textContent = 'Ya casi. Seguí hasta completar el círculo';
@@ -315,7 +315,7 @@ function terminar() {
   const k = J.pd || (ph && !ph.hecho && ph.rut?.id === r.id ? `${ph.s}-${ph.d}` : null), fin = J.hechos * 2 >= r.ej.length ? marcarPlan(k) : null; guardar(); aSalud(D.hist.find(h => h.id === id));
   J.fase = 'fin'; J.anda = false; J.hid = id; const sube = nivel() > antes, res = { xp: gana, seg, hechos: J.hechos, racha: racha(), sube, nivel: nivel(), logros: nuevos(log), plan: fin }; J.res = res;
   sacarAviso(jug); jug.innerHTML = Vistas.fin(J, res); $('[data-a=cerrarFin]', jug)?.focus({ preventScroll: true }); if (fin) aviso(`Terminaste el plan ${fin.t}`);
-  callar(); coach(sube ? `¡Excelente! Subiste al nivel ${nivel()}.` : `¡Buen trabajo! Sumaste ${gana} puntos.`);
+  callar(); coach(sube ? { t: `¡Excelente! Subiste al nivel ${nivel()}.`, a: 'nivel' } : { t: `¡Buen trabajo! Sumaste ${gana} puntos.`, a: 'fin' });
 }
 function salir() { if (!J) return; if (J.fase === 'fin') return cerrarJug(); if (capa?.tipo === 'conf') return; pausar(false); verCapa('conf', Vistas.salirConf(J)); $('[data-a=seguir]', jug)?.focus(); }
 jug.addEventListener('cancel', e => { e.preventDefault(); if (capa?.tipo === 'cola') quitarCapa(); else salir(); });
@@ -369,9 +369,6 @@ const A = {
   saludNo: () => { S.on = false; S.hoy = null; saludLocal(); if (hoja.open) hoja.close(); else pintar(); aviso(`Pulso dejó de usar ${S.nombre}`); },
   cerebro: () => abrir(() => Vistas.cerebro(), { tipo: 'cerebro', sobre: hoja.open }),
   cerPedir: async () => aviso(await copiar(Cerebro.pedido()) ? 'Pedido copiado. Pegalo en tu IA' : 'Tu navegador no dejó copiar el pedido'),
-  cerObsidian: async () => { if (!await copiar(Cerebro.nota())) return aviso('Tu navegador no dejó copiar la nota. Probá guardarla como archivo'); aviso('Nota copiada. Si Obsidian no la crea, pegala en una nota nueva'); location.href = `obsidian://new?file=${encodeURIComponent('Pulso/' + Cerebro.archivo())}&clipboard=true`; },
-  cerNota: async () => { const t = Cerebro.nota(), n = Cerebro.archivo() + '.md'; if (NAT) return NAT.compartir(t).catch(() => {});
-    const u = URL.createObjectURL(new Blob([t], { type: 'text/markdown' })), l = document.createElement('a'); l.href = u; l.download = n; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); aviso('Nota guardada en Descargas'); },
   privacidad: () => abrir(() => Vistas.privacidad(), { tipo: 'privacidad', sobre: hoja.open }),
   camara: () => $('#f-camara').click(), galeria: () => $('#f-galeria').click(), analizar, sinfoto: () => { if (U.foto) URL.revokeObjectURL(U.foto.url); U.foto = null; U.notaIA = ''; U.analizando = false; pintar(); },
   portada: async () => { try { await tomar(await (await fetch('img/parque.jpg')).blob()); analizar(); } catch { aviso('No pudimos cargar la foto'); } },
