@@ -142,7 +142,7 @@ const Vistas = window.Vistas = {
     <button class="btn w" data-a="generar">Generar rutina${I.flecha}</button><button class="btn o w" data-a="cerebro">Pedírsela a tu IA</button></div></div></div>`;
   },
 
-  _pieEsc: () => `<div class="pie"><button class="btn w" data-a="escanear">${I.camara}Escanear el lugar</button><button class="btn o w" data-a="lugar">${I.foto}Usar fotos del lugar</button><p class="nota">${I.candado}La IA trabaja en tu teléfono. Las imágenes no se envían ni se guardan.</p></div>`,
+  _pieEsc: () => `<div class="pie"><button class="btn w" data-a="unaFoto">${I.camara}Reconocer con una foto</button><div class="dos"><button class="btn o" data-a="escanear">Escanear el lugar</button><button class="btn o" data-a="lugar">${I.foto}Galería</button></div><p class="nota">${I.candado}La IA trabaja en tu teléfono. Las imágenes no se envían ni se guardan.</p></div>`,
 
   // ---------- escáner ----------
   escaner: () => `<div class="es"><video playsinline muted autoplay aria-hidden="true"></video>
@@ -150,11 +150,12 @@ const Vistas = window.Vistas = {
     <div class="es-c"><svg viewBox="0 0 200 200" role="img" aria-label="Recorrido del lugar">${Array.from({ length: 12 }, (_, i) => { const p = g => { const r = (g - 90) * Math.PI / 180; return `${(100 + 88 * Math.cos(r)).toFixed(1)} ${(100 + 88 * Math.sin(r)).toFixed(1)}`; }; return `<path d="M${p(i * 30 - 12)}A88 88 0 0 1 ${p(i * 30 + 12)}"/>`; }).join('')}</svg></div>
     <div class="es-b"><p class="es-m" role="status">Preparando la cámara y la IA…</p><div class="sel es-l" aria-live="polite"></div><button class="btn w" data-a="escListo" disabled>Listo, ya mostré todo</button></div></div>`,
   escFalla: tipo => { const [t, p] = { permiso: ['Falta permiso para la cámara', 'Activalo para Pulso en los ajustes del teléfono o del navegador. Mientras tanto, podés usar fotos.'], camara: ['No pudimos abrir la cámara', 'Puede estar en uso por otra app. Cerrala y probá de nuevo, o usá fotos.'], ia: ['No pudimos cargar la IA', 'La primera vez necesita internet. También puede faltarle una actualización a tu teléfono. Podés marcar el equipo a mano.'] }[tipo];
-    return `<div class="es-r cu"><h2>${t}</h2><p class="g">${p}</p>${tipo === 'ia' ? '' : `<button class="btn" data-a="lugar">Usar fotos del lugar</button>`}<button class="btn o" data-a="escanear">Probar de nuevo</button><button class="link" data-a="escCerrar">Marcar el equipo a mano</button></div>`; },
-  escRes: x => `<div class="es-r cu"><h2>${x.foto && Object.keys(x.foto).length ? 'Esto encontramos' : 'No reconocimos equipo'}</h2><p class="g">${x.eq.length ? 'La IA puede confundirse. Corregí la lista tocando cada opción.' : 'Marcá lo que haya en el lugar, o seguí sin equipo.'}</p>
+    return `<div class="es-r cu"><h2>${t}</h2><p class="g">${p}</p>${tipo === 'ia' ? '' : `<button class="btn" data-a="unaFoto">Reconocer con una foto</button><button class="btn o" data-a="lugar">Elegir de la galería</button>`}<button class="btn o" data-a="escanear">Probar de nuevo</button><button class="link" data-a="escCerrar">Marcar el equipo a mano</button></div>`; },
+  escRes: x => `<div class="es-r cu"><h2>${x.eq.length || x.otros?.length || Object.keys(x.foto).length ? 'Esto encontramos' : 'No reconocimos equipo'}</h2><p class="g">${x.eq.length ? 'La IA puede confundirse. Corregí la lista tocando cada opción.' : 'Marcá lo que haya en el lugar, o seguí sin equipo.'}</p>
     <div class="eqs">${EQ.map(e => `<button data-a="escEq" data-id="${e.id}" aria-pressed="${x.eq.includes(e.id)}">${x.foto[e.id] ? `<img src="${x.foto[e.id]}" alt="">` : ic(e.id)}<h3>${e.t}</h3><span class="g p">${e.s}</span></button>`).join('')}</div>
+    ${x.otros?.length ? `<p class="g p">También vimos: ${x.otros.join(', ')}. Todavía no tenemos ejercicios para eso.</p>` : ''}
     ${x.foto.alta ? '<p class="g p">Si la barra te queda a la cintura, marcá Barra fija.</p>' : ''}<p class="g p">Antes de colgarte o apoyarte, fijate que esté firme y seco.</p>
-    <button class="btn" data-a="escGenerar">Generar rutina${I.flecha}</button><button class="btn o" data-a="escanear">Escanear otra vez</button><button class="link" data-a="escCerrar">Cancelar</button></div>`,
+    <button class="btn" data-a="escGenerar">Generar rutina${I.flecha}</button><button class="btn o" data-a="unaFoto">Sacar otra foto</button><button class="btn o" data-a="escanear">Escanear el lugar</button><button class="link" data-a="escCerrar">Cancelar</button></div>`,
 
   // ---------- hojas ----------
   rutina(r, { nueva } = {}) {

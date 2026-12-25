@@ -235,7 +235,7 @@ const escd = $('#escaner'); let esc3 = null, hallado = { eq: [], foto: {} };
 function verEsc(html) { sacarAviso(escd); escd.innerHTML = html; if (!escd.open) escd.showModal(); escd.scrollTop = 0; }
 function cerrarEsc() { esc3?.cerrar(); esc3 = null; callar(); sacarAviso(escd); if (escd.open) escd.close(); escd.innerHTML = ''; if (U.tab === 'crear') pintar(); }
 const pintarHallado = () => { const y = escd.scrollTop, f = document.activeElement?.dataset?.id; verEsc(Vistas.escRes(hallado)); escd.scrollTop = y; if (f) $(`[data-a=escEq][data-id="${f}"]`, escd)?.focus({ preventScroll: true }); };
-function alHallar(r) { esc3 = null; hallado = { eq: [...r.eq], foto: Object.fromEntries(r.eq.map(k => [k, r.foto[k]])) }; pintarHallado(); coach(r.eq.length ? { t: `Listo. Encontré: ${r.eq.map(k => EQ.find(e => e.id === k).t.toLowerCase()).join(', ')}. Confirmá la lista.`, a: 'hallado' } : { t: 'No reconocí equipo. Marcalo a mano o probá otra vez.', a: 'nohay' }); }
+function alHallar(r) { esc3 = null; hallado = { eq: [...r.eq], otros: r.otros || [], foto: Object.fromEntries(r.eq.map(k => [k, r.foto[k]])) }; pintarHallado(); coach(r.eq.length ? { t: `Listo. Encontré: ${r.eq.map(k => EQ.find(e => e.id === k).t.toLowerCase()).join(', ')}. Confirmá la lista.`, a: 'hallado' } : { t: 'No reconocí equipo. Marcalo a mano o probá otra vez.', a: 'nohay' }); }
 async function escanear() {
   if (!Escaner.camara()) return verEsc(Vistas.escFalla('camara')); esc3?.cerrar(); abrirAudio(); verEsc(Vistas.escaner()); let dicho = 0;
   const m = $('.es-m', escd), l = $('.es-l', escd), arcos = escd.querySelectorAll('.es-c path'), b = $('[data-a=escListo]', escd);
@@ -250,7 +250,7 @@ async function escanear() {
 }
 async function mirarFotos(l) {
   esc3?.cerrar(); esc3 = null; verEsc(`<div class="es-r cu"><h2>Buscando equipo…</h2><p class="g" role="status">${l.length === 1 ? 'Mirando tu foto' : `Mirando ${Math.min(12, l.length)} fotos`} en este teléfono.</p><button class="link" data-a="escCerrar">Cancelar</button></div>`);
-  const pedido = escd.firstChild; try { const r = await Escaner.deFotos(l); if (pedido !== escd.firstChild) return; if (!r.leidas) { cerrarEsc(); return aviso('No pudimos abrir esas fotos. Probá con otras'); } alHallar(r); } catch (e) { console.warn('escáner', e); if (pedido === escd.firstChild) verEsc(Vistas.escFalla('ia')); }
+  const pedido = escd.firstChild; try { const r = await Escaner.deFotos(l, () => pedido === escd.firstChild); if (pedido !== escd.firstChild) return; if (!r.leidas) { cerrarEsc(); return aviso('No pudimos abrir esas fotos. Probá con otras'); } alHallar(r); } catch (e) { console.warn('escáner', e); if (pedido === escd.firstChild) verEsc(Vistas.escFalla('ia')); }
 }
 escd.addEventListener('cancel', e => { e.preventDefault(); cerrarEsc(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && esc3) cerrarEsc(); });
@@ -346,7 +346,7 @@ const FORM = {
 };
 document.addEventListener('submit', e => { if (FORM[e.target.id]) { e.preventDefault(); FORM[e.target.id](); } });
 document.addEventListener('input', e => { if (e.target.id === 'q') { U.q = e.target.value; resultados(); } });
-document.addEventListener('change', e => { if (e.target.id === 'f-lugar') { const l = [...e.target.files]; e.target.value = ''; if (l.length) mirarFotos(l); } if (/^f-(camara|galeria)$/.test(e.target.id)) { const f = e.target.files[0]; e.target.value = ''; if (f) tomar(f); } });
+document.addEventListener('change', e => { if (/^f-(lugar|una)$/.test(e.target.id)) { const l = [...e.target.files]; e.target.value = ''; if (l.length) mirarFotos(l); } if (/^f-(camara|galeria)$/.test(e.target.id)) { const f = e.target.files[0]; e.target.value = ''; if (f) tomar(f); } });
 
 // ---------- acciones ----------
 
@@ -376,7 +376,7 @@ const A = {
   portada: async () => { try { await tomar(await (await fetch('img/parque.jpg')).blob()); analizar(); } catch { aviso('No pudimos cargar la foto'); } },
   bienvenida: async () => { if (hablando) return callar(); abrirAudio(); const h = hablar({ t: '¡Bienvenido a Pulso! Hoy entrenamos a tu ritmo. Escaneá el lugar con la cámara, mirá qué equipo encontramos y armamos juntos tu rutina.', a: 'bienvenida' }); hablando = true; if (await h) hablando = false; },
   guia: id => { guiar(id); },
-  escanear, lugar: () => $('#f-lugar').click(), escCerrar: cerrarEsc, escListo: () => esc3?.fin(),
+  escanear, unaFoto: () => $('#f-una').click(), lugar: () => $('#f-lugar').click(), escCerrar: cerrarEsc, escListo: () => esc3?.fin(),
   escEq: id => { hallado.eq = alternar(hallado.eq, id); pintarHallado(); }, escGenerar: () => { U.C.eq = EQ.map(e => e.id).filter(id => hallado.eq.includes(id)); const n = U.C.eq.length; cerrarEsc(); A.generar(); if (n && nueva) { const u = new Set(nueva.ej.map(id => EJID[id].eq).filter(Boolean)); if (u.size < n) aviso('Para usar todo el equipo, elegí más minutos o otro objetivo'); } },
   eq: id => { U.C.eq = alternar(U.C.eq, id); pintar(); }, sin: () => { U.C.eq = []; pintar(); },
   op: (id, b) => { const k = b.dataset.k; U.C[k] = k === 'min' ? +id : id; if (cuidado() && U.C.ritmo === 'Intenso') U.C.ritmo = 'Normal'; pintar(); },
