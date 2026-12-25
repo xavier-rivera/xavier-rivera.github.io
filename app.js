@@ -369,7 +369,7 @@ const A = {
   saludNo: () => { S.on = false; S.hoy = null; saludLocal(); if (hoja.open) hoja.close(); else pintar(); aviso(`Pulso dejó de usar ${S.nombre}`); },
   cerebro: () => abrir(() => Vistas.cerebro(), { tipo: 'cerebro', sobre: hoja.open }),
   cerPedir: async () => aviso(await copiar(Cerebro.pedido()) ? 'Pedido copiado. Pegalo en tu IA' : 'Tu navegador no dejó copiar el pedido'),
-  widget: () => abrir(() => Vistas.widget(), { tipo: 'widget', sobre: hoja.open }), widCodigo: async () => aviso(await copiar(WidgetRacha.codigo) ? 'Código copiado. Pegalo en Scriptable' : 'Tu navegador no dejó copiar el código'),
+  widget: () => abrir(() => Vistas.widget(), { tipo: 'widget', sobre: hoja.open }), widgetSalud: () => abrir(() => Vistas.widgetSalud(), { tipo: 'widgetSalud', sobre: hoja.open }), widCodigo: async id => aviso(await copiar(id === 'salud' ? WidgetRacha.codigoSalud : WidgetRacha.codigo) ? 'Código copiado. Pegalo en Scriptable' : 'Tu navegador no dejó copiar el código'),
   widUsar: () => { try { localStorage.setItem('pulso-widget', '1'); } catch {} },   // el enlace abre Scriptable; desde acá el botón aparece al terminar cada entreno
   privacidad: () => abrir(() => Vistas.privacidad(), { tipo: 'privacidad', sobre: hoja.open }),
   camara: () => $('#f-camara').click(), galeria: () => $('#f-galeria').click(), analizar, sinfoto: () => { if (U.foto) URL.revokeObjectURL(U.foto.url); U.foto = null; U.notaIA = ''; U.analizando = false; pintar(); },
