@@ -4,7 +4,7 @@
 // Lo que devuelve el modelo, en orden: equipo, puntaje que alcanza en una foto y, para la cámara en vivo, el que vale como pista y el que alcanza solo.
 const CLASES = [['mancuernas', 0.67, 1.15, 2.28], ['pesa', -0.79, -0.52, 0.26], ['banco', 1.38, 1.76, 2.92], ['alta', 0.24, 1.16, 2.69], ['paralelas', -0.9, -0.55, 0.15], ['colchoneta', -0.26, 0.26, 1.67], ['soga', -1.12, -0.92, -0.04]];
 // Se reconoce y se nombra, pero Pulso todavía no tiene ejercicios para usarlo.
-const OTROS = { pesa: 'pesa rusa', colchoneta: 'colchoneta', soga: 'soga para saltar' };
+const OTROS = { soga: 'soga para saltar' };
 const SECTORES = 12, LADO = 224, T_SIN_SENSOR = 24000;
 let ia = null, cargando = null;
 

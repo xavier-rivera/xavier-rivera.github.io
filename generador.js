@@ -141,13 +141,13 @@ function porque(x, id) {
 
 // ---- búsqueda ----
 const RANGO = { 10: [0, 10], 20: [11, 20], 30: [21, 30], 45: [31, 999] }, ZT = { piernas: 'piernas', core: 'core abdomen', brazos: 'brazos', espalda: 'espalda', todo: 'cuerpo completo' };
-const indice = new Map(RUT.map(r => [r.id, llano([r.t, r.sub, r.desc, r.tipo, r.n, ZT[r.zona], r.l === 'aire' ? 'aire libre parque' : 'casa', r.eq.length ? r.eq.map(q => EQ.find(e => e.id === q).t).join(' ') : 'sin equipo', ...r.ej.map(i => EJID[i].t + ' ' + EJID[i].mus.join(' '))].join(' '))]));
+const indice = new Map(RUT.map(r => [r.id, llano([r.t, r.sub, r.desc, r.tipo, r.n, ZT[r.zona], r.l === 'aire' ? 'aire libre parque' : 'casa', r.eq.length ? r.eq.map(q => { const x = EQ.find(e => e.id === q); return x.t + ' ' + x.s; }).join(' ') : 'sin equipo', ...r.ej.map(i => EJID[i].t + ' ' + EJID[i].mus.join(' '))].join(' '))]));
 function buscar({ q, tipo, zona, n, min, eq, l } = {}) {
   const pal = llano(q).split(/\s+/).filter(Boolean), R = RANGO[min], tit = r => pal.length && pal.every(p => llano(r.t).includes(p)) ? 0 : 1;
   return RUT.filter(r => pal.every(p => indice.get(r.id).includes(p)) && (!tipo || r.tipo === tipo) && (!zona || r.zona === zona) && (!n || r.n === n) && (!l || r.l === l) && (!R || (r.min >= R[0] && r.min <= R[1]))
     && (!eq || !eq.length || (eq === 'sin' ? !r.eq.length : [].concat(eq).some(x => r.eq.includes(x))))).sort((a, b) => tit(a) - tit(b));
 }
-const buscarEj = q => { const p = llano(q).split(/\s+/).filter(Boolean); return EJ.filter(e => p.every(x => llano([e.t, e.id.replace('-', ' '), ...e.mus, e.cat, ZT[e.zona]].join(' ')).includes(x))); };
+const buscarEj = q => { const p = llano(q).split(/\s+/).filter(Boolean); return EJ.filter(e => p.every(x => llano([e.t, e.id.replace('-', ' '), ...e.mus, e.cat, ZT[e.zona], ...(e.eq ? Object.values(EQ.find(q => q.id === e.eq)) : [])].join(' ')).includes(x))); };
 
 window.Gen = { crear, opciones, alternativa, recomendar, porque, buscar, buscarEj, apto };
 }

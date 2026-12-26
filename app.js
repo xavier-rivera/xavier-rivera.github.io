@@ -223,7 +223,7 @@ async function analizar() {
   try {
     const ia = await Promise.race([window.claude?.use('sample'), new Promise(r => setTimeout(r, 15000, null))]);
     if (!ia || !(await ia.limits()).images) throw { code: 'sin' };
-    const r = await ia.json(`Mirá la foto y decí qué equipamiento de ejercicio se ve y se puede usar. Respondé solo JSON: {"equipos":[...]}. Usá solo estos ids: fija (barra horizontal a la altura de la cintura), alta (barra de dominadas), paralelas (dos barras paralelas), banco (banco o asiento firme), mancuernas, banda (banda elástica). Incluí solo lo que se ve con claridad; si no hay nada, lista vacía.`, { images: [esta.b] });
+    const r = await ia.json(`Mirá la foto y decí qué equipamiento de ejercicio se ve y se puede usar. Respondé solo JSON: {"equipos":[...]}. Usá solo estos ids: fija (barra horizontal a la altura de la cintura), alta (barra de dominadas), paralelas (dos barras paralelas), banco (banco o asiento firme), mancuernas, banda (banda elástica), pesa (pesa rusa o kettlebell), rueda (rueda abdominal), colchoneta (colchoneta o mat de yoga), arena (pesas de arena para tobillos o muñecas). Incluí solo lo que se ve con claridad; si no hay nada, lista vacía.`, { images: [esta.b] });
     if (U.foto !== esta) return; const l = EQ.filter(e => Array.isArray(r?.equipos) && r.equipos.includes(e.id)); U.C.eq = l.map(e => e.id);
     nota = l.length ? `Encontramos: ${l.map(e => e.t.toLowerCase()).join(', ')}. Confirmalo o corregilo en la lista.` : 'No reconocimos equipamiento. Marcalo en la lista o entrená sin equipo.';
   } catch (e) { nota = e?.code === 'rate_limited' ? 'Hay muchos pedidos ahora. Esperá un minuto o marcá el equipo en la lista.' : 'No pudimos analizar la foto acá. Marcá tu equipo en la lista y seguí igual.'; }

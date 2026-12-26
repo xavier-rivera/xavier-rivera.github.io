@@ -44,6 +44,12 @@ function entre(A, B, k) {
 }
 const zpaso = (i, lado) => [lado * .1, .08 + .09 * i + .24 * i * (1 - i), -.74 * i];
 
+// rueda abdominal de rodillas: `cuanto` va de 0 (recogido) a 1 (estirado)
+const rodar = cuanto => t => {
+  const e = cuanto(t), g = 1.5 - .9 * e, z = .12 + .76 * e;
+  return { p: [0, .065 + .47 * s(g), -.42 + .47 * c(g)], a: 1.4 + .1 * e, cab: -.15, lf: [.095, .065, -.84], rf: [-.095, .065, -.84], tl: 3.05, tr: 3.05, kl: [0, -1, .6], kr: [0, -1, .6], LH: [.12, .1, z], RH: [-.12, .1, z], codo: [.5, 0, -1] };
+};
+const pesaAbajo = { lf: [.2, .08, 0], rf: [-.2, .08, 0], yl: .3, yr: -.3, kl: [.3, .15, 1], kr: [-.3, .15, 1] };
 const POSE = {
   marcha: marcha(.3, .2, .2), rodillas: marcha(.46, .28, .24), suave: marcha(.14, .1, .1),
   sentadilla: sentadilla(.4, e => mezcla([.03, -.45, .25], [-.05, .02, .53], e)),
@@ -117,6 +123,27 @@ const POSE = {
     const B = q([0, .92, -.16], .15, [.51, .38], [.08, -.22], -.6), M = q([0, 1.28, .3], .16, [.51, .4], [.5, .02], .6);
     return claves([[0, A], [.2, B], [.38, M], [.52, T], [.6, T], [.72, M], [.86, B]]);
   })(),
+  // ---- pesa rusa ----
+  'pesa-balanceo': t => { const e = onda(t), g = 1.53 - 1.98 * e, h = [-.143, -.53 * c(g), .53 * s(g)]; return { ...pesaAbajo, p: [0, .92 - .12 * e, -.25 * e], a: e, lh: h, rh: h }; },
+  'pesa-sentadilla': sentadilla(.4, () => [-.13, -.14, .26]),
+  'pesa-muerto': t => { const e = onda(t), h = mezcla([-.143, -.48, .2], [-.143, -.53, .02], e); return { ...pesaAbajo, p: [0, .92 - .29 * e, -.34 * e], a: 1.1 * e, lh: h, rh: h }; },
+  'pesa-remo': t => { const e = onda(t), h = mezcla([-.143, -.5, .02], [-.12, -.25, 0], e); return { p: [0, .86, -.17], a: .98, lf: [.16, .08, 0], rf: [-.16, .08, 0], lh: h, rh: h, codo: [.5, .6, -1] }; },
+  'pesa-giro': t => { const k = s(t * TAU); return { p: [0, .135, -.1], a: -.5, cab: .3, tw: .7 * k, lf: [.12, .08, .5], rf: [-.12, .08, .5], kl: [0, 1, .1], kr: [0, 1, .1], lh: [-.13, .05, .3], rh: [-.13, .05, .3], codo: [.8, -.6, -.4] }; },
+  // ---- rueda abdominal ----
+  'rueda-corta': rodar(t => .5 * onda(t)), 'rueda-larga': rodar(onda), 'rueda-sostenida': rodar(t => .6 + .03 * onda(t)),
+  // ---- colchoneta ----
+  'elevacion-piernas': t => { const g = .12 + 1.4 * onda(t), y = .125 + .84 * s(g), z = .03 + .84 * c(g), n = [0, 1, -1]; return { ...arribaPiso, lf: [.07, y, z], rf: [-.07, y, z], tl: -PI / 2 - g + .5, tr: -PI / 2 - g + .5, kl: n, kr: n, LH: [.27, .05, -.02], RH: [-.27, .05, -.02], pl: 1, codo: [1, 0, 0] }; },
+  barco: t => { const g = .5 + .14 * onda(t), y = .14 + .83 * s(g), z = -.15 + .83 * c(g), n = [0, 1, -.5]; return { p: [0, .14, -.15], a: -.55, cab: .3, lf: [.07, y, z], rf: [-.07, y, z], tl: -PI / 2 - g + .6, tr: -PI / 2 - g + .6, kl: n, kr: n, lh: [.03, -.1, .5], rh: [.03, -.1, .5] }; },
+  pinza: t => { const e = onda(t), n = [0, 1, 0]; return { p: [0, .135, -.35], a: .75 * e, b: .5 * e, cab: .1 * e, lf: [.08, .085, .49], rf: [-.08, .085, .49], tl: -1.35, tr: -1.35, kl: n, kr: n, LH: [.13, .24 - .02 * e, .05 + .42 * e], RH: [-.13, .24 - .02 * e, .05 + .42 * e], codo: [1, -.2, -.3] }; },
+  mariposa: t => { const e = onda(t); return { p: [0, .135, -.12], a: .2, b: .12, cab: -.05, lf: [.055, .09, .28], rf: [-.055, .09, .28], yl: .5, yr: -.5, kl: [1, .5 - .3 * e, .1], kr: [-1, .5 - .3 * e, .1], LH: [.09, .15, .26], RH: [-.09, .15, .26], codo: [1, -.2, -.3] }; },
+  'rodillas-pecho': t => { const e = onda(t), z = -.05 * e, n = [0, .3, -1]; return { ...arribaPiso, lf: [.09, .36, .17 + z], rf: [-.09, .36, .17 + z], tl: -.7, tr: -.7, kl: n, kr: n, LH: [.11, .55, -.13 + z], RH: [-.11, .55, -.13 + z], codo: [1, -.3, 0] }; },
+  relajacion: t => { const e = onda(t); return { p: [0, .125, 0], a: -PI / 2, b: -.02 * e, cab: 0, lf: [.19, .09, .87], rf: [-.19, .09, .87], tl: -1.25, tr: -1.25, yl: .4, yr: -.4, kl: [.2, 1, 0], kr: [-.2, 1, 0], LH: [.42, .05, -.03], RH: [-.42, .05, -.03], pl: 1, codo: [1, 0, 0] }; },
+  // ---- pesas de arena ----
+  'arena-marcha': marcha(.42, .26, .18),
+  'arena-patada': t => { const [i, d] = lados(t); return { a: .16 * (i + d), lf: [.1, .08 + .17 * i, -.46 * i], rf: [-.1, .08 + .17 * d, -.46 * d], tl: .5 * i, tr: .5 * d, lh: CADERA, rh: CADERA, codo: [1, 0, -.4] }; },
+  'arena-lateral': t => { const [i, d, k] = lados(t); return { p: [-.05 * k, .93, 0], lf: [.1 + .4 * i, .08 + .13 * i, 0], rf: [-.1 - .4 * d, .08 + .13 * d, 0], lh: CADERA, rh: CADERA, codo: [1, 0, -.4] }; },
+  'arena-gluteo': t => { const [i, d] = lados(t), pie = (e, l) => mezcla([l * .1, .065, -.44], [l * .1, .93, -.42], e), n = e => mezcla([0, -1, .6], [0, -1, -1], e); return { ...cuatro, cab: -.1, lf: pie(i, 1), rf: pie(d, -1), kl: n(i), kr: n(d) }; },
+  'arena-brazos': t => { const g = .12 + 1.4 * onda(t), h = [.53 * s(g), -.53 * c(g), .04]; return { lh: h, rh: h, lf: [.13, .08, 0], rf: [-.13, .08, 0], codo: [0, -.3, -1] }; },
 };
 // lo que 3D quiere distinto de datos.js (gana). eq3 permite un equipo más preciso para la pose.
 const AJUSTE = {
@@ -129,7 +156,7 @@ const AJUSTE = {
   'remo-banda': { giro: .8, foto: .5, seg: 2.8 }, dominada: { giro: .55, foto: .5, seg: 3.6, eq3: 'colgar' }, 'fondos-banco': { giro: 1.1, foto: .5, seg: 2.8 }, 'subida-banco': { giro: 1.05, foto: .3, seg: 4.4, eq3: 'escalon' },
 };
 const SUELO = new Set('flexiones puente plancha escalador abdominales bicicleta superman perro-pajaro gato-vaca perro-abajo cobra nino burpee flexion-rodillas'.split(' '));
-const PUNO = new Set('dos una banda alta colgar barra barraIncl paralelas'.split(' '));
+const PUNO = new Set('pesa rueda dos una banda alta colgar barra barraIncl paralelas'.split(' '));
 
 const L = { baja: .22, alta: .28, muslo: .44, pierna: .42, brazo: .29, ante: .27 };
 let T, render, escena, camara, partes = {}, equipo, colcho, cont, actual, raf = 0, fase = 0, antes = 0, corre = true, ritmo = 1, verMus = false;
@@ -273,6 +300,22 @@ const EQUIPO = {
   alta() { portico(1.87); }, colgar() { portico(2.1); },
   dos() { const a = mancuerna(), b = mancuerna(), neutra = actual?.pose === 'remo-mancuernas'; a.rotation.set(neutra ? PI / 2 : 0, 0, neutra ? 0 : PI / 2); b.rotation.copy(a.rotation); equipo.userData.mover = h => { a.position.copy(h.dedos('l')); b.position.copy(h.dedos('r')); }; },
   una() { const a = mancuerna(); equipo.userData.mover = h => a.position.copy(h.l).add(h.r).multiplyScalar(.5); },
+  pesa() {
+    const g = new T.Group(), m = partes.mat, pieza = (geo, mt) => { const o = new T.Mesh(geo, mt); o.castShadow = true; g.add(o); return o; }, colgada = actual?.pose === 'pesa-balanceo';
+    pieza(new T.SphereGeometry(.088, 28, 20), m.goma).position.y = .165; pieza(new T.CylinderGeometry(.055, .055, .02, 24), m.goma).position.y = .247; pieza(new T.TorusGeometry(.092, .012, 10, 28), m.banda).position.y = .165; g.children[2].rotation.x = PI / 2;
+    const asa = new T.CatmullRomCurve3([[-.055, .11], [-.078, .05], [-.066, .008], [0, 0], [.066, .008], [.078, .05], [.055, .11]].map(([x, y]) => V(x, y, 0))); pieza(new T.TubeGeometry(asa, 40, .013, 10), m.metal); equipo.add(g);
+    // en el balanceo sigue la línea de los brazos; en los demás cuelga derecha
+    equipo.userData.mover = h => { g.position.copy(h.dedos('l')).add(h.dedos('r')).multiplyScalar(.5); if (colgada) { const d = h.l.clone().add(h.r).sub(partes.l.hombro.position).sub(partes.r.hombro.position).normalize(); g.quaternion.copy(base(d, V(0, 1, .01))); } else g.rotation.set(PI, 0, 0); };
+  },
+  rueda() {
+    const g = new T.Group(), m = partes.mat; for (const [r, l, mt] of [[.09, .05, m.goma], [.062, .056, m.banda], [.014, .34, m.metal]]) { const o = new T.Mesh(new T.CylinderGeometry(r, r, l, 32), mt); o.rotation.z = PI / 2; o.castShadow = true; g.add(o); }
+    equipo.add(g); equipo.userData.mover = h => { g.position.copy(h.dedos('l')).add(h.dedos('r')).multiplyScalar(.5); g.position.y = .09; };
+  },
+  arena(mano) {
+    const m = partes.mat, l = ['l', 'r'].map(k => { const g = new T.Group(), r = mano ? .036 : .046, o = new T.Mesh(new T.TorusGeometry(r, .021, 12, 28), m.goma), v = new T.Mesh(new T.CylinderGeometry(r + .0225, r + .0225, .016, 28, 1, true), m.banda); o.rotation.x = PI / 2; o.scale.z = 1.9; o.castShadow = true; g.add(o, v); equipo.add(g); return [g, partes[k][mano ? 'ante' : 'pierna']]; });
+    equipo.userData.mover = () => { for (const [g, h] of l) { g.quaternion.copy(h.quaternion); g.position.copy(h.position).add(V(0, mano ? .225 : .345, 0).applyQuaternion(h.quaternion)); } };
+  },
+  arenaMano() { EQUIPO.arena(true); },
   banda() { const o = tubo([0, 0, 0], [1, 0, 0], .012, partes.mat.banda); equipo.userData.mover = h => tender(o, h.dedos('l'), h.dedos('r')); },
 };
 
